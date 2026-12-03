@@ -680,13 +680,10 @@ for (const page of pages) {
   pageRenderer.code = (token) => cachedCode(page.language, token);
   const content = marked.parser(page.contentTokens, { renderer: pageRenderer, extensions: marked.defaults.extensions });
   const translation = pageTranslationPairs.get(page.key) || null;
-  const translationHtml = translation
-    ? `<p class="page-translation"><a class="translation-link" href="${esc(withBase(basePath, `/${translation.permalink}/`))}" lang="${esc(htmlLanguage(translation.language))}">${esc(localeText(page.language).languageName)}</a></p>`
-    : '';
   const body = fillTemplate(pageTemplate, {
     pageTitle: esc(page.title),
     pageDescription: page.visibleDescription ? `<p class="article-description">${esc(page.visibleDescription)}</p>` : '',
-    pageContent: translationHtml + content,
+    pageContent: content,
   });
   const canonical = absoluteUrl(`/${page.permalink}/`);
   const defaultLanguagePage = translation && translation.language === defaultLanguage ? translation : page;
@@ -708,6 +705,7 @@ for (const page of pages) {
     brandColor,
     lang: page.language,
     homePath: page.language === defaultLanguage ? '/' : `/${page.language}/`,
+    languageHomeUrl: translation ? withBase(basePath, `/${translation.permalink}/`) : '',
   }));
 }
 
