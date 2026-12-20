@@ -1,0 +1,109 @@
+
+{
+  "title": "My Blog",
+  "description": "ブログの説明文",
+  "url": "https://example.com/",
+  "language": "ja",
+  "brand_color": "#187a68",
+  "icon": "icon.png",
+  "pwa_icon": "pwa-icon.png",
+
+  "author": "著者名",
+  "author_description": "著者の紹介文",
+  "author_url": "https://example.com/about/",
+  "author_image": "author.png",
+
+  "author_locales": {
+    "ja": {
+      "name": "著者名",
+      "description": "日本語の著者紹介文",
+      "url": "https://example.com/about/"
+    },
+    "en": {
+      "name": "Author Name",
+      "description": "Author biography.",
+      "url": "https://example.com/en/about/"
+    }
+  },
+
+  "shiki_theme": "dark-plus",
+
+  "features": {
+    "article_summary": true,
+    "article_pwa_icons": false,
+    "article_attributes": true,
+    "article_toc": true,
+    "article_next": true,
+    "article_author": true,
+    "article_share": true,
+    "image_webp": true
+  },
+
+  "display": {
+    "articles_per_page": 15,
+    "recommendations_count": 3,
+    "toc_open": true
+  },
+
+  "image": {
+    "webp_quality": 82
+  },
+
+  "footer": {
+    "credit": "Built for the OJapp Blog Kit.",
+    "about": {
+      "ja": {
+        "title": "このブログについて",
+        "description": "日本語のブログ紹介文"
+      },
+      "en": {
+        "title": "About this blog",
+        "description": "About this blog."
+      }
+    }
+  },
+
+  "footer_links": [
+    {
+      "label": "GitHub",
+      "url": "https://github.com/"
+    },
+    {
+      "label": "X",
+      "url": "https://x.com/"
+    }
+  ],
+
+  "ads": {
+    "1": {
+      "image": "ad1.png",
+      "url": "https://example.com/",
+      "alt": "広告1"
+    },
+    "2": {
+      "image": "ad2.png",
+      "url": "https://example.com/",
+      "alt": "広告2"
+    },
+    "3": {
+      "image": "ad3.png",
+      "url": "https://example.com/",
+      "alt": "広告3"
+    },
+    "4": {
+      "image": "ad4.png",
+      "url": "https://example.com/",
+      "alt": "広告4"
+    },
+    "5": {
+      "image": "ad5.png",
+      "url": "https://example.com/",
+      "alt": "広告5"
+    },
+    "6": {
+      "image": "ad6.png",
+      "url": "https://example.com/",
+      "alt": "広告6"
+    }
+  }
+}
