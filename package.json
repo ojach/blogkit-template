@@ -5,7 +5,8 @@
   "type": "module",
   "description": "A lightweight static blog engine for your own domain.",
   "scripts": {
-    "build": "node scripts/build.js"
+    "build": "node scripts/build.js",
+    "deploy": "npx wrangler deploy"
   },
   "engines": {
     "node": ">=20"
