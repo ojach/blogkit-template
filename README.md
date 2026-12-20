@@ -137,6 +137,8 @@ public/images/screenshots/editor.png
 
 `url` には公開URLを設定してください。GitHub Pagesのプロジェクトサイトではリポジトリ名を含めたURL（例: `https://username.github.io/repository/`）を指定します。
 
+その他の設定は`site.settings.example.json`を確認してください。
+
 ### 記事ごとのPWAアイコン（任意）
 
 `site.json` で `features.article_pwa_icons` を `true` にすると、記事タイトルから正方形のアイコン画像を生成し、各記事のHTMLに次のメタタグを追加します。
