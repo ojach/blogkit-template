@@ -110,6 +110,18 @@ function withBase(basePath, pathname) {
   return `${basePath}${cleanPath}` || '/';
 }
 
+function normalizeAttributes(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key, val]) => key.trim() && ['string', 'number', 'boolean'].includes(typeof val) && String(val).trim())
+    .map(([key, val]) => [key.trim(), String(val).trim()]));
+}
+
+function renderAttributes(attributes) {
+  const entries = Object.entries(attributes || {});
+  return entries.length ? `<dl class="article-attributes">${entries.map(([key, value]) => `<div class="article-attribute"><dt>${esc(key)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>` : '';
+}
+
 function fillTemplate(template, values) {
   return template.replace(/\{\{(\w+)\}\}/g, (_, key) => values[key] ?? '');
 }
@@ -150,7 +162,7 @@ async function generateWebpImages() {
       const destination = path.join(out, 'images', 'webp', webpRelative);
       try {
         await fs.mkdir(path.dirname(destination), { recursive: true });
-        await sharp(source).rotate().webp({ quality: 82, effort: 4 }).toFile(destination);
+        await sharp(source).rotate().webp({ quality: webpQuality, effort: 4 }).toFile(destination);
         webpImages.set(relative.split(path.sep).join('/'), `/images/webp/${webpRelative.split(path.sep).join('/')}`);
       } catch (error) {
         console.warn(`WebP conversion skipped for ${relative}: ${error.message}`);
@@ -221,6 +233,11 @@ try {
 } catch (error) {
   if (error.code !== 'ENOENT') throw error;
 }
+const integerSetting = (value, fallback, min, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(value) && value >= min && value <= max ? value : fallback;
+const articlesPerPage = integerSetting(site.display?.articles_per_page, 15, 1);
+const recommendationsCount = integerSetting(site.display?.recommendations_count, 3, 0);
+const webpQuality = integerSetting(site.image?.webp_quality, 82, 1, 100);
+const enabled = (key) => site.features?.[key] !== false;
 const shikiTheme = String(site.shiki_theme || 'dark-plus').trim() || 'dark-plus';
 const shareScript = await fs.readFile(path.join(root, 'public/js/share.js'), 'utf8');
 const homeTemplate = await fs.readFile(path.join(root, 'templates/index.html'), 'utf8');
@@ -232,13 +249,26 @@ const allPagesStyles = `<style>
 .all-pages-list li{padding:5px 0;overflow-wrap:anywhere}
 .all-pages-section{margin-top:28px}
 </style>`;
-const customHeadHtml = (await fs.readFile(path.join(root, 'templates/custom-head.html'), 'utf8')) + allPagesStyles;
+const attributeStyles = `<style>
+.article-attributes { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 0; padding:0; font-size:.78rem; line-height:1.5; }
+.article-attribute { display:inline-flex; flex-wrap:wrap; align-items:baseline; gap:0 4px; max-width:100%; min-width:0; padding:3px 8px; border:1px solid currentColor; border-color:color-mix(in srgb,currentColor 20%,transparent); border-radius:6px; overflow-wrap:anywhere; }
+.article-attribute dt, .article-attribute dd { margin:0; min-width:0; max-width:100%; }
+.article-attribute dt { opacity:.75; }
+.article-attribute dt::after { content:":"; }
+.article-head .article-attributes { margin-top:12px; font-size:.85rem; }
+</style>`;
+const footerAboutStyles = `<style>
+.footer-about{margin:16px 0;color:var(--muted)}
+.footer-about summary{cursor:pointer;color:var(--brand);font-weight:600}
+.footer-about p{margin:12px 0;line-height:1.7;white-space:pre-line}
+</style>`;
+const customHeadHtml = (await fs.readFile(path.join(root, 'templates/custom-head.html'), 'utf8')) + allPagesStyles + attributeStyles + footerAboutStyles;
 const customBodyHtml = await fs.readFile(path.join(root, 'templates/custom-body-end.html'), 'utf8');
 const siteUrl = new URL(site.url);
 const basePath = siteUrl.pathname.replace(/\/$/, '');
 const brandColor = /^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(String(site.brand_color || '')) ? site.brand_color : '#187a68';
 const absoluteUrl = (pathname) => new URL(withBase(basePath, pathname), siteUrl.origin).href;
-await generateWebpImages();
+if (enabled('image_webp')) await generateWebpImages();
 const renderer = new marked.Renderer();
 renderer.image = ({ href, title, text }) => {
   const preserveOriginal = title?.trim().toLowerCase() === 'blogkit:original';
@@ -386,7 +416,12 @@ const footerHtmlFor = (language) => {
     } catch { return ''; }
   }).filter(Boolean).join('');
   const externalNav = externalLinks ? `<nav class="footer-external-links" aria-label="${esc(labels.externalLinks)}">${externalLinks}</nav>` : '';
-  return `<footer class="footer"><div class="footer-inner"><div class="footer-brand-row"><a class="footer-brand" href="${esc(withBase(basePath, language === localeKey(site.language || 'ja') ? '/' : `/${language}/`))}">${esc(site.title)}</a><a class="footer-all-pages-link" href="${esc(withBase(basePath, language === localeKey(site.language || 'ja') ? '/all-pages/' : `/${language}/all-pages/`))}">${language === 'en' ? 'All Pages' : 'ページ一覧'}</a></div>${pageNav}${externalNav}<p class="footer-tagline">Built for the OJapp Blog Kit.</p></div></footer>`;
+  const about = site.footer?.about?.[language];
+  const aboutHtml = typeof about?.description === 'string' && about.description.trim()
+    ? `<details class="footer-about"><summary>${esc(about.title || (language === 'en' ? `About ${site.title}` : `${site.title}について`))}</summary><p>${esc(about.description)}</p></details>` : '';
+  const credit = site.footer?.credit ?? 'Built for the OJapp Blog Kit.';
+  const creditHtml = typeof credit === 'string' && credit.trim() ? `<p class="footer-tagline">${esc(credit)}</p>` : '';
+  return `<footer class="footer"><div class="footer-inner"><div class="footer-brand-row"><a class="footer-brand" href="${esc(withBase(basePath, language === localeKey(site.language || 'ja') ? '/' : `/${language}/`))}">${esc(site.title)}</a><a class="footer-all-pages-link" href="${esc(withBase(basePath, language === localeKey(site.language || 'ja') ? '/all-pages/' : `/${language}/all-pages/`))}">${language === 'en' ? 'All Pages' : 'ページ一覧'}</a></div>${pageNav}${externalNav}${aboutHtml}${creditHtml}</div></footer>`;
 };
 
 const files = (await fs.readdir(path.join(root, 'content'))).filter((file) => file.endsWith('.md'));
@@ -427,7 +462,7 @@ for (const file of files) {
   // URL language prefix is authoritative; otherwise honor existing JSON metadata.
   const prefix = permalink.split('/')[0];
   const language = prefix === 'en' ? 'en' : prefix === 'ja' ? 'ja' : (configuredLanguage || (inferredEnglish ? 'en' : defaultLanguage));
-  articles.push({ key, title, description, visibleDescription, contentTokens, excerpt, summary: meta.summary || '', permalink, language, published: frontMatter.published ?? meta.published ?? '', updated: frontMatter.updated ?? meta.updated ?? '', category: frontMatter.category ?? meta.category ?? '', nextArticleKey: meta.next_article || '', hubKey: meta.hub || '', translationKey: meta.translation || '', metaLanguage: language, pwaIcon: meta.pwa_icon || '', thumbnail: meta.thumbnail || '', thumbnailAlt: meta.thumbnail_alt || title, showThumbnail: meta.show_thumbnail !== false, tokens, firstHeading });
+  articles.push({ key, title, description, visibleDescription, contentTokens, excerpt, summary: meta.summary || '', attributes: enabled('article_attributes') ? normalizeAttributes(meta.attributes) : {}, permalink, language, published: frontMatter.published ?? meta.published ?? '', updated: frontMatter.updated ?? meta.updated ?? '', category: frontMatter.category ?? meta.category ?? '', nextArticleKey: meta.next_article || '', hubKey: meta.hub || '', translationKey: meta.translation || '', metaLanguage: language, pwaIcon: meta.pwa_icon || '', thumbnail: meta.thumbnail || '', thumbnailAlt: meta.thumbnail_alt || title, showThumbnail: meta.show_thumbnail !== false, tokens, firstHeading });
 }
 articles.sort((a, b) => (b.published || '').localeCompare(a.published || '') || a.title.localeCompare(b.title));
 
@@ -485,6 +520,8 @@ const makeSearchIndex = (languageArticles) => languageArticles.map((article) => 
   published: article.published,
   displayDate: formatDate(article.published, article.language),
   category: article.category,
+  attributes: article.attributes,
+  thumbnailAlt: article.thumbnailAlt,
   thumbnail: optimizedImageUrl(basePath, article.thumbnail),
 }));
 const defaultLanguage = localeKey(site.language || 'ja');
@@ -508,7 +545,6 @@ for (const language of allPagesLanguages) {
   await fs.mkdir(path.dirname(destination), { recursive: true });
   await fs.writeFile(destination, shell({ title: `${title} | ${site.title}`, description, canonical: absoluteUrl(route), site, basePath, body, customHeadHtml, customBodyHtml, footerHtml: footerHtmlFor(language), brandColor, lang: language, labels: localeText(language), homePath: language === defaultLanguage ? '/' : `/${language}/` }));
 }
-const articlesPerPage = 15;
 const languageHomePath = (language) => language === defaultLanguage ? '/' : `/${language}/`;
 for (const language of languages) {
   const languageArticles = articles.filter((article) => article.language === language);
@@ -517,14 +553,14 @@ for (const language of languages) {
   const searchFilename = language === defaultLanguage ? 'search-index.json' : `search-index.${language}.json`;
   const searchIndexUrl = withBase(basePath, `/${searchFilename}`);
   const pageCount = Math.max(1, Math.ceil(languageArticles.length / articlesPerPage));
-  const cardsFor = (page) => languageArticles.slice((page - 1) * articlesPerPage, page * articlesPerPage).map((article) => `<li class="article-card${article.thumbnail ? ' has-thumbnail' : ''}" data-card>${thumbnailCardImage(article)}<div class="article-card-copy"><div class="article-meta">${article.published ? `<time datetime="${esc(article.published)}">${esc(formatDate(article.published, article.language))}</time>` : `<span>${esc(labels.noDate)}</span>`}${article.category ? ` · ${esc(article.category)}` : ''}</div><h2><a href="${esc(withBase(basePath, `/${article.permalink}/`))}">${esc(article.title)}</a></h2><p>${esc(article.excerpt)}</p></div></li>`).join('');
+  const cardsFor = (page) => languageArticles.slice((page - 1) * articlesPerPage, page * articlesPerPage).map((article) => `<li class="article-card${article.thumbnail ? ' has-thumbnail' : ''}" data-card>${thumbnailCardImage(article)}<div class="article-card-copy"><div class="article-meta">${article.published ? `<time datetime="${esc(article.published)}">${esc(formatDate(article.published, article.language))}</time>` : `<span>${esc(labels.noDate)}</span>`}${article.category ? ` · ${esc(article.category)}` : ''}</div><h2><a href="${esc(withBase(basePath, `/${article.permalink}/`))}">${esc(article.title)}</a></h2><p>${esc(article.excerpt)}</p>${renderAttributes(article.attributes)}</div></li>`).join('');
   const languageHomeUrl = languages.length > 1
     ? withBase(basePath, languageHomePath(language === 'en' ? 'ja' : 'en'))
     : '';
   for (let page = 1; page <= pageCount; page += 1) {
   const pageRoute = page === 1 ? route : `${route.replace(/\/$/, '')}/page/${page}/`;
-  const previous = page > 1 ? `<a href="${esc(withBase(basePath, page === 2 ? route : `${route.replace(/\/$/, '')}/page/${page - 1}/`))}">${esc(labels.previousPage)}</a>` : '';
-  const next = page < pageCount ? `<a href="${esc(withBase(basePath, `${route.replace(/\/$/, '')}/page/${page + 1}/`))}">${esc(labels.nextPage)}</a>` : '';
+  const previous = page > 1 ? `<a href="${esc(withBase(basePath, page === 2 ? route : `${route.replace(/\/$/, '')}/page/${page - 1}/`))}">${esc(String(labels.previousPage).replace(/15/g, String(articlesPerPage)))}</a>` : '';
+  const next = page < pageCount ? `<a href="${esc(withBase(basePath, `${route.replace(/\/$/, '')}/page/${page + 1}/`))}">${esc(String(labels.nextPage).replace(/15/g, String(articlesPerPage)))}</a>` : '';
   const pagination = pageCount > 1 ? `<nav class="pagination" aria-label="${esc(labels.pagination)}">${previous}<span>${page} / ${pageCount}</span>${next}</nav>` : '';
   const home = fillTemplate(homeTemplate, {
     introTitle: esc(labels.introTitle),
@@ -536,11 +572,11 @@ for (const language of languages) {
     articleCards: cardsFor(page) || `<li class="empty">${esc(labels.noArticles)}</li>`,
     pagination,
     sideDescription: esc(labels.sideDescription),
-    searchScriptUrl: esc(withBase(basePath, '/js/search.js?v=1')),
+    searchScriptUrl: esc(withBase(basePath, '/js/search.js?v=3')),
   });
   const destination = path.join(out, pageRoute.replace(/^\/+|\/+$/g, ''), 'index.html');
   await fs.mkdir(path.dirname(destination), { recursive: true });
-  await fs.writeFile(destination, shell({ title: site.title, description: site.description, canonical: absoluteUrl(pageRoute), site, basePath, body: home, pwaIcon: site.pwa_icon || site.icon || '', customHeadHtml, customBodyHtml, footerHtml: footerHtmlFor(language), brandColor, lang: language, labels, homePath: route, languageHomeUrl }));
+  await fs.writeFile(destination, shell({ title: site.title, description: site.description, canonical: absoluteUrl(pageRoute), site, basePath, body: home.replace(/\bdata-search(?=\s|>)/, `data-page-size="${articlesPerPage}" data-search`), pwaIcon: site.pwa_icon || site.icon || '', customHeadHtml, customBodyHtml, footerHtml: footerHtmlFor(language), brandColor, lang: language, labels, homePath: route, languageHomeUrl }));
   }
   await fs.writeFile(path.join(out, searchFilename), JSON.stringify(makeSearchIndex(languageArticles), null, 2));
 }
@@ -578,7 +614,7 @@ for (const article of articles) {
   };
   const html = marked.parser(article.contentTokens, { renderer: articleRenderer, extensions: marked.defaults.extensions });
   const labels = article.labels;
-  const tocHtml = toc.length ? `<details class="toc" open><summary>${esc(labels.toc)}</summary><ul>${toc.map((item) => `<li class="${item.level === 3 ? 'toc-h3' : ''}"><a href="#${esc(item.id)}">${esc(item.text)}</a></li>`).join('')}</ul></details>` : '';
+  const tocHtml = enabled('article_toc') && toc.length ? `<details class="toc"${site.display?.toc_open !== false ? ' open' : ''}><summary>${esc(labels.toc)}</summary><ul>${toc.map((item) => `<li class="${item.level === 3 ? 'toc-h3' : ''}"><a href="#${esc(item.id)}">${esc(item.text)}</a></li>`).join('')}</ul></details>` : '';
   const canonical = absoluteUrl(`/${article.permalink}/`);
   const author = site.author_locales?.[article.language] || {};
   const authorName = author.name || site.author || (article.language === 'en' ? 'Author' : '著者');
@@ -622,14 +658,14 @@ if (site.features?.article_pwa_icons === true && !article.pwaIcon) {
   const validHub = hubArticle && hubArticle.language === article.language && hubTitle;
   const summaryNextHtml = validHub
     ? `<p class="article-summary-next"><span>${esc(labels.hub)}</span><a href="${esc(withBase(basePath, `/${hubArticle.permalink}/`))}">${esc(hubTitle)}</a></p>`
-    : nextArticle
+    : enabled('article_next') && nextArticle
       ? `<p class="article-summary-next"><span>${esc(labels.next)}</span><a href="${esc(withBase(basePath, `/${nextArticle.permalink}/`))}">${esc(nextArticle.title)}</a></p>`
       : '';
   const summaryHtml = site.features?.article_summary !== false && article.summary
     ? `<details class="article-summary"><summary>${esc(labels.summary)}</summary><div class="article-summary-content">${marked.parse(article.summary)}${summaryNextHtml}</div></details>`
     : '';
-  const recommendations = articles.filter((candidate) => candidate.language === article.language && candidate !== article && candidate !== nextArticle).slice(0, 3);
-  const nextSection = nextArticle
+  const recommendations = articles.filter((candidate) => candidate.language === article.language && candidate !== article && candidate !== nextArticle).slice(0, recommendationsCount);
+  const nextSection = enabled('article_next') && nextArticle
     ? `<section class="next-read" aria-labelledby="next-read-heading"><h2 class="related-section-title" id="next-read-heading">${esc(labels.next)}</h2><h3 id="next-read-title"><a href="${esc(withBase(basePath, `/${nextArticle.permalink}/`))}">${esc(nextArticle.title)}</a></h3><p>${esc(nextArticle.excerpt)}</p></section>`
     : '';
   const authorImage = site.author_image
@@ -654,7 +690,7 @@ if (site.features?.article_pwa_icons === true && !article.pwaIcon) {
     ? withBase(basePath, languageHomePath(article.language === 'en' ? 'ja' : 'en'))
     : '';
   const articleDescriptionHtml = article.visibleDescription ? `<p class="article-description">${esc(article.visibleDescription)}</p>` : '';
-  const articleBody = `<main class="article"><header class="article-head"><div class="article-meta">${article.published ? `<time datetime="${esc(article.published)}">${esc(formatDate(article.published, article.language))}</time>` : ''}${article.category ? ` · ${esc(article.category)}` : ''}${translationHtml ? ` · ${translationHtml}` : ''}</div><h1>${esc(article.title)}</h1>${articleDescriptionHtml}</header>${thumbnail}${summaryHtml}${tocHtml}<article class="prose">${html}${hubSectionsByParent.get(article.key) || ''}</article>${articleActions}${nextSection}${authorSection}${recommendationSection}<p class="muted"><a href="${esc(withBase(basePath, articleHomePath))}">${esc(labels.backToArticles)}</a></p></main><script>${shareScript}</script>`;
+  const articleBody = `<main class="article"><header class="article-head"><div class="article-meta">${article.published ? `<time datetime="${esc(article.published)}">${esc(formatDate(article.published, article.language))}</time>` : ''}${article.category ? ` · ${esc(article.category)}` : ''}${translationHtml ? ` · ${translationHtml}` : ''}</div><h1>${esc(article.title)}</h1>${articleDescriptionHtml}${renderAttributes(article.attributes)}</header>${thumbnail}${summaryHtml}${tocHtml}<article class="prose">${html}${hubSectionsByParent.get(article.key) || ''}</article>${enabled('article_share') ? articleActions : ''}${nextSection}${enabled('article_author') ? authorSection : ''}${recommendationSection}<p class="muted"><a href="${esc(withBase(basePath, articleHomePath))}">${esc(labels.backToArticles)}</a></p></main><script>${shareScript}</script>`;
   const defaultLanguageArticle = translation && translation.language === defaultLanguage ? translation : article;
   const alternateLanguages = translation
     ? `<link rel="alternate" hreflang="${esc(htmlLanguage(article.language))}" href="${esc(canonical)}"><link rel="alternate" hreflang="${esc(htmlLanguage(translation.language))}" href="${esc(absoluteUrl(`/${translation.permalink}/`))}"><link rel="alternate" hreflang="x-default" href="${esc(absoluteUrl(`/${defaultLanguageArticle.permalink}/`))}">`
