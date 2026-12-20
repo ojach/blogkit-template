@@ -1,5 +1,7 @@
 # OJapp Blog Kit
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ojach/blogkit-template)
+
 Markdownで記事を書き、静的サイトとして公開できる軽量ブログキットです。WordPressなどからの移行にも、新しくブログを始める場合にも使えます。記事データはMarkdownとJSONで管理し、ビルドするとHTML、検索インデックス、RSS、サイトマップなどを生成します。
 
 ## 主な機能
@@ -10,15 +12,43 @@ Markdownで記事を書き、静的サイトとして公開できる軽量ブロ
 - OGP画像を記事ごとに自動生成（Noto Sans JP同梱）
 - 記事画像とサムネイルのJPG/PNGをWebPへ自動変換
 - 広告枠、固定ページ、カスタムHTMLを設定可能
-- GitHub PagesやCloudflare Pagesなどに公開可能
+- Deploy to Cloudflareでブログを自動開設（Cloudflare Workers）
+- GitHub PagesやCloudflare Pagesなどにも公開可能
+- canonical、構造化データなどのSEO関連情報を自動生成
+- 記事属性やブログ全体の表示設定に対応
 - オプションで記事ごとのPWAアイコン画像を生成
 
-## 必要な環境
+## クイックスタート（推奨：Cloudflare Workers）
+
+GitHubとCloudflareのアカウントがあれば、ブラウザだけでブログを開設できます。PCへのNode.jsのインストールや、npmコマンドの実行は不要です。
+
+1. 上部の **Deploy to Cloudflare** ボタンを押します。
+2. GitHubとCloudflareを連携し、Project nameに好きな名前を入力します。既存のリポジトリ名とは重複しない名前にしてください。
+3. Build commandが `npm run build`、Deploy commandが `npm run deploy` になっていることを確認し、Deployを押します。
+4. 自分のGitHubリポジトリが作成され、ブログが自動でビルド・公開されます。
+5. Cloudflareで発行された公開URLを確認し、作成されたGitHubリポジトリの `site.json` を編集します。
+
+```json
+{
+  "title": "My Blog",
+  "description": "ブログの説明",
+  "url": "https://blog.example.workers.dev/",
+  "author": "Your Name"
+}
+```
+
+**重要：** 上記は編集項目の例です。既存の `site.json` の他の設定は残してください。`url` は必ず実際の公開URLに変更してください。初期値の `https://example.com/` のままでは、canonical、OGP、サイトマップなどが正しいURLになりません。
+
+変更を本番ブランチにコミットすると、Cloudflareが自動で再ビルド・デプロイします。記事を追加・更新するときも同様です。
+
+独自ドメインを設定した場合は、`site.json` の `url` も新しい公開URLに変更してください。
+
+## ローカルでの利用（任意）
+
+ローカルでビルドやプレビューを行う場合は、次の環境が必要です。
 
 - Node.js 20以上
 - npm
-
-## クイックスタート
 
 1. このフォルダで依存パッケージをインストールします。
 
@@ -86,6 +116,7 @@ npx serve dist
 | `show_thumbnail` | `false` にするとサムネイルを非表示にします。 |
 | `next_article` | 次に読む記事のキーまたはパーマリンク。 |
 | `pwa_icon` | 記事固有のPWAアイコン画像。 |
+| `attributes` | 記事固有の属性情報（任意のキーと値）。 |
 
 ## 画像とWebP変換
 
@@ -182,6 +213,10 @@ public/images/screenshots/editor.png
 
 ## 公開
 
+### Cloudflare Workers（推奨）
+
+冒頭のDeploy to Cloudflareボタンから開設できます。`wrangler.jsonc` で `dist/` を静的アセットとして配信します。GitHubへのコミットにより自動ビルド・デプロイされます。
+
 ### Cloudflare Pages
 
 GitリポジトリをCloudflare Pagesに接続し、次の設定を使います。
@@ -218,5 +253,8 @@ scripts/          ビルド処理
 articles.json     記事ごとの設定
 pages.json        固定ページごとの設定
 site.json         サイト全体の設定
+site.settings.example.json  詳細設定のサンプル
+hubs.json         ハブ記事の設定
+wrangler.jsonc    Cloudflare Workersの配信設定
 dist/             ビルド出力（自動生成）
 ```
