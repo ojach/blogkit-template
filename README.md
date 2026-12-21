@@ -37,7 +37,9 @@ GitHubとCloudflareのアカウントがあれば、ブラウザだけでブロ�
 }
 ```
 
-**重要：** 上記は編集項目の例です。既存の `site.json` の他の設定は残してください。`url` は必ず実際の公開URLに変更してください。初期値の `https://example.com/` のままでは、canonical、OGP、サイトマップなどが正しいURLになりません。
+> [!IMPORTANT]
+> 必ず site.json のURLを変更してください。
+**重要：** 上記は編集項目の例です。既存の `site.json` の他の設定は残してください。初期値の `https://example.com/` のままでは、canonical、OGP、サイトマップなどが正しいURLになりません。
 
 変更を本番ブランチにコミットすると、Cloudflareが自動で再ビルド・デプロイします。記事を追加・更新するときも同様です。
 
