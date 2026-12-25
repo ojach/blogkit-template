@@ -5,7 +5,7 @@
 Markdownで記事を書き、静的サイトとして公開できる軽量ブログキットです。WordPressなどからの移行にも、新しくブログを始める場合にも使えます。記事データはMarkdownとJSONで管理し、ビルドするとHTML、検索インデックス、RSS、サイトマップなどを生成します。
 
 - **[デモサイト](https://blogkit.ojapp.app)**
-- **[Migrater — WordPressから移行ツール](https://blogkit.ojapp.app/migrator/))**
+- **[Migrater — WordPressから移行ツール](https://blogkit.ojapp.app/migrator/)**
 - [OJapp Blog Kit 公式サイト](https://blogkit.ojapp.app/blogkit/)
 - [Blogkitコマース](https://github.com/ojach/blogkit-commerce)
 
