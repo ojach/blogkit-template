@@ -1,4 +1,4 @@
-# OJapp Blog Kit
+# OJapp Blog Kit v1.0.0
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ojach/blogkit-template)
 
